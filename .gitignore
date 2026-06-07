@@ -1,0 +1,4 @@
+deploy-site/.vercel/
+deploy-site/.gitignore
+.DS_Store
+Thumbs.db

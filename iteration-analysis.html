@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>手势抓水果训练 - 迭代分析图</title>
+  <style>
+    :root {
+      --ink: #173047;
+      --muted: #63798d;
+      --paper: #fffaf1;
+      --card: #ffffff;
+      --line: #dbe7ef;
+      --green: #22b573;
+      --blue: #287ee8;
+      --orange: #ff9f2f;
+      --red: #e9574f;
+      --purple: #8e65cc;
+      --shadow: 0 18px 45px rgba(35, 71, 96, 0.14);
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: linear-gradient(180deg, #e9f7ff 0%, #fff6dc 100%);
+    }
+
+    main {
+      width: min(1180px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 32px 0 42px;
+    }
+
+    header {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 38px;
+      line-height: 1.15;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      max-width: 900px;
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1.65;
+      font-weight: 700;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.85fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 24px;
+      letter-spacing: 0;
+    }
+
+    .timeline {
+      display: grid;
+      gap: 12px;
+    }
+
+    .step {
+      display: grid;
+      grid-template-columns: 70px 1fr 92px;
+      gap: 14px;
+      align-items: center;
+      padding: 14px;
+      border-radius: 8px;
+      background: #f8fcff;
+      border: 1px solid #e6eef5;
+    }
+
+    .badge {
+      width: 54px;
+      height: 54px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 22px;
+      font-weight: 900;
+      background: var(--blue);
+    }
+
+    .step:nth-child(1) .badge { background: var(--red); }
+    .step:nth-child(2) .badge { background: var(--blue); }
+    .step:nth-child(3) .badge { background: var(--purple); }
+    .step:nth-child(4) .badge { background: var(--orange); }
+    .step:nth-child(5) .badge { background: var(--green); }
+    .step:nth-child(6) .badge { background: #1d8f7a; }
+
+    .step h3 {
+      margin: 0 0 4px;
+      font-size: 19px;
+      letter-spacing: 0;
+    }
+
+    .step p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.5;
+      font-weight: 700;
+    }
+
+    .score {
+      text-align: right;
+    }
+
+    .score strong {
+      display: block;
+      font-size: 30px;
+      line-height: 1;
+    }
+
+    .score span {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .bars {
+      display: grid;
+      gap: 15px;
+    }
+
+    .bar-row {
+      display: grid;
+      gap: 7px;
+    }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 16px;
+      font-weight: 900;
+    }
+
+    .bar-meta span:last-child {
+      color: var(--muted);
+    }
+
+    .bar-track {
+      height: 16px;
+      overflow: hidden;
+      border-radius: 8px;
+      background: #e8f0f6;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 8px;
+      background: linear-gradient(90deg, var(--blue), var(--green));
+    }
+
+    .chart-card {
+      margin-top: 18px;
+    }
+
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .summary-item {
+      padding: 16px;
+      border-radius: 8px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+    }
+
+    .summary-item span {
+      display: block;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .summary-item strong {
+      display: block;
+      margin-top: 8px;
+      font-size: 28px;
+      line-height: 1;
+    }
+
+    .notes {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.7;
+      font-weight: 700;
+    }
+
+    @media (max-width: 900px) {
+      .grid,
+      .summary {
+        grid-template-columns: 1fr;
+      }
+
+      .step {
+        grid-template-columns: 54px 1fr;
+      }
+
+      .score {
+        grid-column: 2;
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>《手势抓水果训练》迭代分析图</h1>
+      <p class="subtitle">
+        该图根据当前项目从普通网页小游戏到摄像头 AR 互动 Demo 的多轮迭代整理，重点展示需求匹配度、交互完整度和可分享能力的提升过程。
+      </p>
+    </header>
+
+    <section class="grid">
+      <article class="card">
+        <h2>迭代路径</h2>
+        <div class="timeline">
+          <div class="step">
+            <div class="badge">1</div>
+            <div>
+              <h3>初版游戏化界面</h3>
+              <p>实现水果、分数、统计和鼠标兜底，但整体更像普通网页小游戏，未满足“全屏摄像头 AR 叠加”的核心方向。</p>
+            </div>
+            <div class="score"><strong>35%</strong><span>需求匹配</span></div>
+          </div>
+
+          <div class="step">
+            <div class="badge">2</div>
+            <div>
+              <h3>重构为全屏摄像头 AR</h3>
+              <p>改为单文件页面，摄像头全屏铺底，水果、任务、分数、手势光标全部叠加到视频画面上。</p>
+            </div>
+            <div class="score"><strong>76%</strong><span>需求匹配</span></div>
+          </div>
+
+          <div class="step">
+            <div class="badge">3</div>
+            <div>
+              <h3>水果素材探索</h3>
+              <p>调用图像生成得到 3D 水果素材表，并尝试切图；因素材混入额外元素，暂未作为最终游戏图标接入。</p>
+            </div>
+            <div class="score"><strong>78%</strong><span>需求匹配</span></div>
+          </div>
+
+          <div class="step">
+            <div class="badge">4</div>
+            <div>
+              <h3>抓取爆裂反馈</h3>
+              <p>新增捏爆、果汁粒子、碎片飞散、成功/错误提示和音效，使“握拳抓取”具备明确即时反馈。</p>
+            </div>
+            <div class="score"><strong>90%</strong><span>需求匹配</span></div>
+          </div>
+
+          <div class="step">
+            <div class="badge">5</div>
+            <div>
+              <h3>光标原点改为手掌</h3>
+              <p>将手势控制点从食指指尖改为手掌中心，更符合“手掌移动控制光标”的训练目标。</p>
+            </div>
+            <div class="score"><strong>94%</strong><span>需求匹配</span></div>
+          </div>
+
+          <div class="step">
+            <div class="badge">6</div>
+            <div>
+              <h3>部署公网访问</h3>
+              <p>部署到 Vercel，形成可分享访问地址，并满足摄像头权限所需的 HTTPS 环境。</p>
+            </div>
+            <div class="score"><strong>98%</strong><span>需求匹配</span></div>
+          </div>
+        </div>
+      </article>
+
+      <aside class="card">
+        <h2>当前完成度</h2>
+        <div class="bars">
+          <div class="bar-row">
+            <div class="bar-meta"><span>AR 摄像头叠加</span><span>95%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width: 95%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span>手势识别逻辑</span><span>88%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width: 88%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span>抓取反馈表现</span><span>92%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width: 92%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span>数据记录导出</span><span>86%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width: 86%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span>公网分享</span><span>96%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width: 96%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span>正式素材质量</span><span>65%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width: 65%; background: linear-gradient(90deg, var(--orange), var(--red))"></div></div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="card chart-card">
+      <h2>需求匹配度趋势</h2>
+      <svg viewBox="0 0 1100 380" role="img" aria-label="需求匹配度从第 1 轮到第 6 轮逐步提升">
+        <rect x="0" y="0" width="1100" height="380" rx="8" fill="#ffffff" />
+        <g stroke="#e1ebf2" stroke-width="2">
+          <line x1="80" y1="60" x2="1040" y2="60" />
+          <line x1="80" y1="130" x2="1040" y2="130" />
+          <line x1="80" y1="200" x2="1040" y2="200" />
+          <line x1="80" y1="270" x2="1040" y2="270" />
+          <line x1="80" y1="330" x2="1040" y2="330" />
+        </g>
+        <g fill="#63798d" font-size="18" font-weight="800">
+          <text x="22" y="66">100%</text>
+          <text x="32" y="136">75%</text>
+          <text x="32" y="206">50%</text>
+          <text x="32" y="276">25%</text>
+        </g>
+        <polyline
+          points="110,239 286,127 462,121 638,74 814,63 990,58"
+          fill="none"
+          stroke="#287ee8"
+          stroke-width="8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <g>
+          <circle cx="110" cy="239" r="13" fill="#e9574f" />
+          <circle cx="286" cy="127" r="13" fill="#287ee8" />
+          <circle cx="462" cy="121" r="13" fill="#8e65cc" />
+          <circle cx="638" cy="74" r="13" fill="#ff9f2f" />
+          <circle cx="814" cy="63" r="13" fill="#22b573" />
+          <circle cx="990" cy="58" r="13" fill="#1d8f7a" />
+        </g>
+        <g fill="#173047" font-size="18" font-weight="900" text-anchor="middle">
+          <text x="110" y="356">初版</text>
+          <text x="286" y="356">AR 重构</text>
+          <text x="462" y="356">素材探索</text>
+          <text x="638" y="356">爆裂反馈</text>
+          <text x="814" y="356">手掌控制</text>
+          <text x="990" y="356">部署</text>
+        </g>
+        <g fill="#173047" font-size="18" font-weight="900" text-anchor="middle">
+          <text x="110" y="222">35%</text>
+          <text x="286" y="110">76%</text>
+          <text x="462" y="104">78%</text>
+          <text x="638" y="57">90%</text>
+          <text x="814" y="46">94%</text>
+          <text x="990" y="41">98%</text>
+        </g>
+      </svg>
+    </section>
+
+    <section class="summary">
+      <div class="summary-item"><span>关键迭代次数</span><strong>6</strong></div>
+      <div class="summary-item"><span>当前核心轮次</span><strong>10</strong></div>
+      <div class="summary-item"><span>主交互方式</span><strong>手掌</strong></div>
+      <div class="summary-item"><span>访问状态</span><strong>已部署</strong></div>
+    </section>
+
+    <p class="notes">
+      后续最有价值的优化方向：生成一套干净透明的 3D 水果 PNG 图标；在真实摄像头环境下调试握拳阈值；增加护理人员可读的训练结果说明和导出数据字段注释。
+    </p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,1349 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>手势抓水果训练</title>
+  <style>
+    :root {
+      --text: #123047;
+      --white: rgba(255, 255, 255, 0.92);
+      --panel: rgba(255, 255, 255, 0.78);
+      --panel-strong: rgba(255, 255, 255, 0.92);
+      --green: #1fbf75;
+      --orange: #ff9f2f;
+      --red: #e94747;
+      --blue: #287ee8;
+      --shadow: 0 12px 32px rgba(26, 54, 86, 0.22);
+      font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      color: var(--text);
+      background: #f6e7bf;
+    }
+
+    button {
+      min-height: 58px;
+      padding: 0 28px;
+      border: 0;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 22px;
+      font-weight: 800;
+      color: #fff;
+      background: var(--green);
+      box-shadow: var(--shadow);
+      cursor: pointer;
+    }
+
+    button.secondary {
+      color: var(--text);
+      background: var(--panel-strong);
+      border: 2px solid rgba(18, 48, 71, 0.18);
+    }
+
+    button:focus-visible {
+      outline: 4px solid #ffd76a;
+      outline-offset: 4px;
+    }
+
+    .app {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, rgba(255, 248, 228, 0.22), rgba(255, 248, 228, 0.1)),
+        url("assets/cutting-board-bg.png") center center / cover no-repeat;
+    }
+
+    .app::before,
+    .app::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+      filter: blur(2px);
+    }
+
+    .app::before {
+      inset: auto auto 8% 8%;
+      width: min(30vw, 320px);
+      height: min(30vw, 320px);
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0) 72%);
+    }
+
+    .app::after {
+      inset: 10% 8% auto auto;
+      width: min(22vw, 220px);
+      height: min(22vw, 220px);
+      background: radial-gradient(circle, rgba(255, 206, 116, 0.24) 0%, rgba(255, 206, 116, 0) 72%);
+    }
+
+    #camera {
+      position: absolute;
+      right: 20px;
+      bottom: 20px;
+      width: clamp(260px, 28vw, 420px);
+      aspect-ratio: 16 / 9;
+      height: auto;
+      object-fit: cover;
+      transform: scaleX(-1);
+      border-radius: 18px;
+      border: 4px solid rgba(255, 255, 255, 0.62);
+      box-shadow:
+        0 24px 54px rgba(22, 58, 88, 0.28),
+        0 0 0 1px rgba(18, 48, 71, 0.1);
+      background: #dff4ff;
+      z-index: 1;
+    }
+
+    .video-wash {
+      position: absolute;
+      right: 20px;
+      bottom: 20px;
+      width: clamp(260px, 28vw, 420px);
+      aspect-ratio: 16 / 9;
+      height: auto;
+      pointer-events: none;
+      border-radius: 18px;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.02) 38%, rgba(255, 255, 255, 0.12)),
+        linear-gradient(135deg, rgba(90, 164, 255, 0.1), rgba(255, 255, 255, 0));
+      z-index: 2;
+    }
+
+    .hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      z-index: 3;
+    }
+
+    .hud.is-visible {
+      display: block;
+    }
+
+    .score-panel {
+      position: absolute;
+      top: 22px;
+      left: 22px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(120px, auto));
+      gap: 10px;
+      padding: 14px;
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+    }
+
+    .metric {
+      min-width: 122px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.72);
+    }
+
+    .metric span {
+      display: block;
+      font-size: 18px;
+      font-weight: 700;
+      color: rgba(18, 48, 71, 0.76);
+    }
+
+    .metric strong {
+      display: block;
+      margin-top: 2px;
+      font-size: 30px;
+      line-height: 1.1;
+    }
+
+    .task {
+      position: absolute;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      min-width: min(760px, calc(100vw - 48px));
+      padding: 18px 28px;
+      border-radius: 8px;
+      background: var(--panel-strong);
+      box-shadow: var(--shadow);
+      text-align: center;
+      backdrop-filter: blur(12px);
+    }
+
+    .task small {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--blue);
+    }
+
+    .task strong {
+      display: block;
+      font-size: clamp(30px, 4vw, 54px);
+      line-height: 1.05;
+    }
+
+    .hand-message {
+      position: absolute;
+      left: 50%;
+      bottom: 34px;
+      transform: translateX(-50%);
+      padding: 16px 26px;
+      border-radius: 8px;
+      background: rgba(255, 246, 194, 0.94);
+      box-shadow: var(--shadow);
+      font-size: 26px;
+      font-weight: 900;
+      color: #744600;
+    }
+
+    .mode-tag {
+      position: absolute;
+      right: 22px;
+      top: 22px;
+      padding: 14px 18px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.86);
+      box-shadow: var(--shadow);
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--blue);
+    }
+
+    .gesture-state {
+      position: absolute;
+      right: 22px;
+      bottom: 22px;
+      min-width: 150px;
+      padding: 16px 18px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.86);
+      box-shadow: var(--shadow);
+      text-align: center;
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--green);
+    }
+
+    .gesture-state.is-grabbing {
+      color: var(--red);
+    }
+
+    .gesture-state.is-dual {
+      min-width: 220px;
+    }
+
+    .fruit-layer,
+    .cursor-layer,
+    .fx-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .fx-layer {
+      width: 100%;
+      height: 100%;
+    }
+
+    .fruit {
+      position: absolute;
+      width: 92px;
+      height: 92px;
+      display: grid;
+      place-items: center;
+      transform: translate(-50%, -50%);
+      font-size: 72px;
+      filter: drop-shadow(0 12px 9px rgba(0, 0, 0, 0.28));
+      text-shadow:
+        0 4px 0 rgba(255, 255, 255, 0.28),
+        0 12px 18px rgba(0, 0, 0, 0.2);
+      will-change: transform;
+    }
+
+    .fruit::after {
+      content: "";
+      position: absolute;
+      inset: 13px 7px auto auto;
+      width: 24px;
+      height: 16px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.42);
+      transform: rotate(-28deg);
+      pointer-events: none;
+    }
+
+    .fruit.is-target {
+      filter:
+        drop-shadow(0 12px 9px rgba(0, 0, 0, 0.28))
+        drop-shadow(0 0 16px rgba(255, 223, 93, 0.95));
+    }
+
+    .fruit.is-target::before {
+      content: "";
+      position: absolute;
+      width: 106px;
+      height: 106px;
+      border: 6px solid rgba(255, 221, 80, 0.95);
+      border-radius: 50%;
+      animation: targetPulse 900ms ease-in-out infinite alternate;
+    }
+
+    .fruit.is-bursting {
+      animation: fruitBurst 680ms cubic-bezier(0.12, 0.88, 0.32, 1) forwards;
+    }
+
+    .fruit-piece {
+      position: absolute;
+      left: var(--x);
+      top: var(--y);
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      font-size: 30px;
+      transform: translate(-50%, -50%);
+      filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.2));
+      animation: pieceFly 700ms ease-out forwards;
+    }
+
+    .grab-feedback {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%) scale(0.92);
+      min-width: 220px;
+      padding: 18px 28px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: var(--shadow);
+      text-align: center;
+      font-size: 42px;
+      font-weight: 900;
+      color: var(--green);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .grab-feedback.is-wrong {
+      color: var(--red);
+    }
+
+    .grab-feedback.is-visible {
+      animation: feedbackPop 780ms ease-out forwards;
+    }
+
+    .cursor {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 84px;
+      height: 84px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 6px solid rgba(40, 126, 232, 0.9);
+      background: rgba(255, 255, 255, 0.35);
+      box-shadow:
+        0 0 0 10px rgba(40, 126, 232, 0.18),
+        0 16px 30px rgba(0, 0, 0, 0.2);
+      transition:
+        opacity 180ms ease,
+        transform 180ms ease,
+        border-color 180ms ease,
+        background 180ms ease,
+        box-shadow 180ms ease;
+    }
+
+    .cursor::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: rgba(18, 48, 71, 0.82);
+    }
+
+    .cursor.is-grabbing {
+      border-color: rgba(233, 71, 71, 0.95);
+      background: rgba(255, 232, 232, 0.5);
+      box-shadow:
+        0 0 0 14px rgba(233, 71, 71, 0.18),
+        0 16px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .cursor.cursor-right {
+      border-color: rgba(255, 159, 47, 0.95);
+      box-shadow:
+        0 0 0 10px rgba(255, 159, 47, 0.16),
+        0 16px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .cursor.is-hidden {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.56);
+    }
+
+    .start-screen,
+    .result-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      padding: 28px;
+      background:
+        linear-gradient(180deg, rgba(236, 249, 255, 0.84), rgba(255, 247, 221, 0.84));
+      backdrop-filter: blur(6px);
+    }
+
+    .start-card,
+    .result-card {
+      width: min(760px, calc(100vw - 40px));
+      border-radius: 8px;
+      padding: 34px;
+      background: #fff;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+
+    .start-card h1,
+    .result-card h1 {
+      margin: 0 0 14px;
+      font-size: clamp(42px, 6vw, 72px);
+      line-height: 1.05;
+      color: var(--text);
+    }
+
+    .start-card p {
+      margin: 0 auto 24px;
+      max-width: 620px;
+      font-size: 24px;
+      line-height: 1.55;
+      font-weight: 700;
+      color: rgba(18, 48, 71, 0.78);
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin: 24px 0;
+    }
+
+    .result-item {
+      padding: 16px;
+      border-radius: 8px;
+      background: #eef8ff;
+      text-align: left;
+    }
+
+    .result-item span {
+      display: block;
+      font-size: 20px;
+      font-weight: 800;
+      color: rgba(18, 48, 71, 0.7);
+    }
+
+    .result-item strong {
+      display: block;
+      margin-top: 4px;
+      font-size: 38px;
+      line-height: 1.1;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @keyframes targetPulse {
+      from {
+        transform: scale(0.96);
+      }
+      to {
+        transform: scale(1.08);
+      }
+    }
+
+    @keyframes fruitBurst {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1) rotate(0deg);
+      }
+      18% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(0.55) rotate(-10deg);
+      }
+      36% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.28) rotate(12deg);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.1) rotate(34deg);
+      }
+    }
+
+    @keyframes pieceFly {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(0.7) rotate(0deg);
+      }
+      100% {
+        opacity: 0;
+        transform:
+          translate(calc(-50% + var(--dx)), calc(-50% + var(--dy)))
+          scale(1.15)
+          rotate(var(--rot));
+      }
+    }
+
+    @keyframes feedbackPop {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.82);
+      }
+      18% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.08);
+      }
+      72% {
+        opacity: 1;
+        transform: translate(-50%, -54%) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -58%) scale(0.96);
+      }
+    }
+
+    @media (max-width: 760px) {
+      #camera,
+      .video-wash {
+        right: 12px;
+        bottom: 12px;
+        width: min(44vw, 220px);
+      }
+
+      .score-panel {
+        grid-template-columns: repeat(2, minmax(86px, 1fr));
+        top: 12px;
+        left: 12px;
+        padding: 8px;
+      }
+
+      .metric {
+        min-width: 86px;
+        padding: 8px;
+      }
+
+      .metric span {
+        font-size: 14px;
+      }
+
+      .metric strong {
+        font-size: 22px;
+      }
+
+      .task {
+        top: 132px;
+        padding: 12px 16px;
+      }
+
+      .task small {
+        font-size: 16px;
+      }
+
+      .fruit {
+        width: 74px;
+        height: 74px;
+        font-size: 58px;
+      }
+
+      .cursor {
+        width: 68px;
+        height: 68px;
+      }
+
+      .mode-tag {
+        right: 12px;
+        top: 12px;
+        font-size: 15px;
+      }
+
+      .result-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" id="app">
+    <video id="camera" autoplay muted playsinline></video>
+    <div class="video-wash"></div>
+
+    <section class="start-screen" id="startScreen">
+      <div class="start-card">
+        <h1>手势抓水果训练</h1>
+        <p>点击开始后打开摄像头。请移动手掌或食指控制圆形光标，握拳抓住目标水果。</p>
+        <div class="button-row">
+          <button id="startButton">开始游戏</button>
+          <button class="secondary" id="mouseButton">鼠标测试模式</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="hud" id="hud">
+      <div class="score-panel" aria-live="polite">
+        <div class="metric"><span>分数</span><strong id="scoreText">0</strong></div>
+        <div class="metric"><span>轮次</span><strong id="roundText">1 / 10</strong></div>
+        <div class="metric"><span>正确</span><strong id="correctText">0</strong></div>
+        <div class="metric"><span>错误</span><strong id="wrongText">0</strong></div>
+      </div>
+
+      <div class="task">
+        <small id="roundHint">第 1 轮</small>
+        <strong id="taskText">请抓住苹果</strong>
+      </div>
+
+      <div class="mode-tag" id="modeText">摄像头模式</div>
+      <div class="fruit-layer" id="fruitLayer"></div>
+      <canvas class="fx-layer" id="fxCanvas"></canvas>
+      <div class="grab-feedback" id="grabFeedback">抓到了！</div>
+      <div class="cursor-layer">
+        <div class="cursor" id="cursor"></div>
+        <div class="cursor cursor-right is-hidden" id="rightCursor"></div>
+      </div>
+      <div class="hand-message" id="handMessage">请把左右手都放到摄像头前</div>
+      <div class="gesture-state" id="gestureState">张手</div>
+    </section>
+
+    <section class="result-screen hidden" id="resultScreen">
+      <div class="result-card">
+        <h1>训练完成</h1>
+        <div class="result-grid">
+          <div class="result-item"><span>总分</span><strong id="finalScore">0</strong></div>
+          <div class="result-item"><span>正确次数</span><strong id="finalCorrect">0</strong></div>
+          <div class="result-item"><span>错误次数</span><strong id="finalWrong">0</strong></div>
+          <div class="result-item"><span>平均反应时间</span><strong id="finalReaction">0.00 秒</strong></div>
+          <div class="result-item"><span>正确率</span><strong id="finalAccuracy">0%</strong></div>
+        </div>
+        <div class="button-row">
+          <button id="restartButton">重新开始</button>
+          <button class="secondary" id="exportButton">导出 CSV</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    const TOTAL_ROUNDS = 10;
+    const FRUIT_COUNT = 18;
+    const CURSOR_SIZE = 84;
+    const FRUIT_SIZE = 92;
+
+    const FRUITS = [
+      { name: "苹果", icon: "🍎", juice: "#f04b43", piece: "#ff746b" },
+      { name: "香蕉", icon: "🍌", juice: "#ffd34a", piece: "#ffe06a" },
+      { name: "橘子", icon: "🍊", juice: "#ff982b", piece: "#ffb65f" },
+      { name: "葡萄", icon: "🍇", juice: "#8f53d8", piece: "#b276ff" },
+      { name: "草莓", icon: "🍓", juice: "#f04766", piece: "#ff6d86" },
+    ];
+
+    const els = {
+      video: document.getElementById("camera"),
+      startScreen: document.getElementById("startScreen"),
+      resultScreen: document.getElementById("resultScreen"),
+      hud: document.getElementById("hud"),
+      fruitLayer: document.getElementById("fruitLayer"),
+      fxCanvas: document.getElementById("fxCanvas"),
+      grabFeedback: document.getElementById("grabFeedback"),
+      cursor: document.getElementById("cursor"),
+      rightCursor: document.getElementById("rightCursor"),
+      handMessage: document.getElementById("handMessage"),
+      gestureState: document.getElementById("gestureState"),
+      modeText: document.getElementById("modeText"),
+      taskText: document.getElementById("taskText"),
+      roundHint: document.getElementById("roundHint"),
+      scoreText: document.getElementById("scoreText"),
+      roundText: document.getElementById("roundText"),
+      correctText: document.getElementById("correctText"),
+      wrongText: document.getElementById("wrongText"),
+      finalScore: document.getElementById("finalScore"),
+      finalCorrect: document.getElementById("finalCorrect"),
+      finalWrong: document.getElementById("finalWrong"),
+      finalReaction: document.getElementById("finalReaction"),
+      finalAccuracy: document.getElementById("finalAccuracy"),
+      startButton: document.getElementById("startButton"),
+      mouseButton: document.getElementById("mouseButton"),
+      restartButton: document.getElementById("restartButton"),
+      exportButton: document.getElementById("exportButton"),
+    };
+
+    const state = {
+      mode: "camera",
+      running: false,
+      waitingNextRound: false,
+      roundProgress: {
+        left: false,
+        right: false,
+      },
+      round: 1,
+      score: 0,
+      correct: 0,
+      wrong: 0,
+      fruits: [],
+      target: null,
+      cursorX: window.innerWidth / 2,
+      cursorY: window.innerHeight / 2,
+      grabbing: false,
+      handVisible: false,
+      hands: {
+        left: {
+          visible: false,
+          grabbing: false,
+          x: window.innerWidth / 3,
+          y: window.innerHeight / 2,
+        },
+        right: {
+          visible: false,
+          grabbing: false,
+          x: window.innerWidth * 0.66,
+          y: window.innerHeight / 2,
+        },
+      },
+      roundStartedAt: 0,
+      records: [],
+      particles: [],
+      handLandmarker: null,
+      lastVideoTime: -1,
+      rafId: 0,
+      stream: null,
+      audioCtx: null,
+    };
+
+    function pick(list) {
+      return list[Math.floor(Math.random() * list.length)];
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function distance(a, b) {
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      return Math.hypot(dx, dy);
+    }
+
+    function resizeFxCanvas() {
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      els.fxCanvas.width = Math.floor(window.innerWidth * dpr);
+      els.fxCanvas.height = Math.floor(window.innerHeight * dpr);
+      els.fxCanvas.style.width = `${window.innerWidth}px`;
+      els.fxCanvas.style.height = `${window.innerHeight}px`;
+      const ctx = els.fxCanvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function getAudioContext() {
+      if (state.audioCtx) return state.audioCtx;
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return null;
+      state.audioCtx = new AudioCtor();
+      return state.audioCtx;
+    }
+
+    function playFeedbackSound(correct) {
+      const audio = getAudioContext();
+      if (!audio) return;
+      audio.resume?.();
+      const now = audio.currentTime;
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.connect(gain);
+      gain.connect(audio.destination);
+      osc.type = correct ? "triangle" : "sawtooth";
+      osc.frequency.setValueAtTime(correct ? 420 : 180, now);
+      osc.frequency.exponentialRampToValueAtTime(correct ? 760 : 110, now + 0.16);
+      gain.gain.setValueAtTime(correct ? 0.08 : 0.045, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    }
+
+    function spawnJuiceParticles(fruit, correct) {
+      const baseColor = fruit.juice || (correct ? "#ff9f2f" : "#e94747");
+      const count = correct ? 34 : 22;
+      for (let i = 0; i < count; i += 1) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2.2 + Math.random() * (correct ? 6.2 : 4.4);
+        state.particles.push({
+          x: fruit.x,
+          y: fruit.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - Math.random() * 1.7,
+          size: 5 + Math.random() * 12,
+          life: 0.55 + Math.random() * 0.28,
+          maxLife: 0.78,
+          color: baseColor,
+        });
+      }
+    }
+
+    function spawnFruitPieces(fruit) {
+      const pieceCount = 8;
+      for (let i = 0; i < pieceCount; i += 1) {
+        const piece = document.createElement("div");
+        piece.className = "fruit-piece";
+        piece.textContent = fruit.icon;
+        const angle = (Math.PI * 2 * i) / pieceCount + Math.random() * 0.4;
+        const distancePx = 80 + Math.random() * 90;
+        piece.style.setProperty("--x", `${fruit.x}px`);
+        piece.style.setProperty("--y", `${fruit.y}px`);
+        piece.style.setProperty("--dx", `${Math.cos(angle) * distancePx}px`);
+        piece.style.setProperty("--dy", `${Math.sin(angle) * distancePx + 24}px`);
+        piece.style.setProperty("--rot", `${-180 + Math.random() * 360}deg`);
+        piece.style.color = fruit.piece || fruit.juice || "#ff9f2f";
+        els.fruitLayer.appendChild(piece);
+        setTimeout(() => piece.remove(), 760);
+      }
+    }
+
+    function showGrabFeedback(correct) {
+      els.grabFeedback.textContent = correct ? "抓到了！" : "抓错了！";
+      els.grabFeedback.classList.toggle("is-wrong", !correct);
+      els.grabFeedback.classList.remove("is-visible");
+      void els.grabFeedback.offsetWidth;
+      els.grabFeedback.classList.add("is-visible");
+    }
+
+    function playSquashBurst(fruit, correct) {
+      fruit.bursting = true;
+      fruit.el.classList.remove("is-target");
+      fruit.el.classList.add("is-bursting");
+      fruit.el.style.left = `${fruit.x}px`;
+      fruit.el.style.top = `${fruit.y}px`;
+      spawnJuiceParticles(fruit, correct);
+      spawnFruitPieces(fruit);
+      showGrabFeedback(correct);
+      playFeedbackSound(correct);
+    }
+
+    function startGame(mode) {
+      state.mode = mode;
+      state.running = true;
+      state.waitingNextRound = false;
+      state.round = 1;
+      state.score = 0;
+      state.correct = 0;
+      state.wrong = 0;
+      state.records = [];
+      state.particles = [];
+      state.roundProgress.left = false;
+      state.roundProgress.right = false;
+      state.cursorX = window.innerWidth / 2;
+      state.cursorY = window.innerHeight / 2;
+      state.grabbing = false;
+      state.handVisible = mode === "mouse";
+      state.hands.left.visible = false;
+      state.hands.left.grabbing = false;
+      state.hands.left.x = window.innerWidth / 3;
+      state.hands.left.y = window.innerHeight / 2;
+      state.hands.right.visible = false;
+      state.hands.right.grabbing = false;
+      state.hands.right.x = window.innerWidth * 0.66;
+      state.hands.right.y = window.innerHeight / 2;
+      els.handMessage.classList.toggle("hidden", mode === "mouse");
+      els.cursor.classList.remove("is-hidden");
+      els.rightCursor.classList.add("is-hidden");
+
+      els.startScreen.classList.add("hidden");
+      els.resultScreen.classList.add("hidden");
+      els.hud.classList.add("is-visible");
+      els.modeText.textContent = mode === "camera" ? "摄像头模式 · 双手抓取" : "鼠标测试模式";
+
+      resizeFxCanvas();
+      els.fxCanvas.getContext("2d").clearRect(0, 0, window.innerWidth, window.innerHeight);
+      createFruits();
+      nextRound();
+      updateHud();
+      updateGestureText();
+      renderCursors();
+      animate();
+    }
+
+    async function startCameraGame() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            facingMode: "user",
+          },
+          audio: false,
+        });
+        state.stream = stream;
+        els.video.srcObject = stream;
+        await els.video.play();
+        startGame("camera");
+        await setupHandLandmarker();
+        detectHands();
+      } catch (error) {
+        console.warn("Camera or hand recognition unavailable. Mouse mode enabled.", error);
+        startGame("mouse");
+        els.handMessage.textContent = "摄像头不可用，已进入鼠标测试模式";
+        setTimeout(() => {
+          if (state.mode === "mouse") els.handMessage.classList.add("hidden");
+        }, 2200);
+      }
+    }
+
+    async function setupHandLandmarker() {
+      if (state.handLandmarker) return;
+      const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/vision_bundle.mjs");
+      const fileset = await vision.FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm"
+      );
+      state.handLandmarker = await vision.HandLandmarker.createFromOptions(fileset, {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+          delegate: "GPU",
+        },
+        runningMode: "VIDEO",
+        numHands: 2,
+        minHandDetectionConfidence: 0.55,
+        minHandPresenceConfidence: 0.55,
+        minTrackingConfidence: 0.55,
+      });
+    }
+
+    function detectHands() {
+      if (!state.running || state.mode !== "camera") return;
+      if (state.handLandmarker && els.video.readyState >= 2 && els.video.currentTime !== state.lastVideoTime) {
+        state.lastVideoTime = els.video.currentTime;
+        const result = state.handLandmarker.detectForVideo(els.video, performance.now());
+        applyHandResult(result);
+      }
+      requestAnimationFrame(detectHands);
+    }
+
+    function applyHandResult(result) {
+      const detectedHands = {
+        left: null,
+        right: null,
+      };
+      const landmarksList = result.landmarks ?? [];
+      const handednessList = result.handedness ?? [];
+
+      for (let i = 0; i < landmarksList.length; i += 1) {
+        const landmarks = landmarksList[i];
+        const handedness = handednessList[i]?.[0];
+        const label = (handedness?.categoryName || handedness?.displayName || "").toLowerCase();
+        const side = label.includes("left") ? "left" : "right";
+        detectedHands[side] = buildHandState(landmarks);
+      }
+
+      state.hands.left.visible = Boolean(detectedHands.left);
+      state.hands.right.visible = Boolean(detectedHands.right);
+      state.handVisible = state.hands.left.visible || state.hands.right.visible;
+      els.handMessage.classList.toggle("hidden", state.handVisible);
+
+      const leftWasGrabbing = state.hands.left.grabbing;
+      const rightWasGrabbing = state.hands.right.grabbing;
+      state.hands.left.grabbing = Boolean(detectedHands.left?.grabbing);
+      state.hands.right.grabbing = Boolean(detectedHands.right?.grabbing);
+
+      if (detectedHands.left) {
+        state.hands.left.x = detectedHands.left.x;
+        state.hands.left.y = detectedHands.left.y;
+      }
+      if (detectedHands.right) {
+        state.hands.right.x = detectedHands.right.x;
+        state.hands.right.y = detectedHands.right.y;
+      }
+
+      updateGestureText();
+      renderCursors();
+      if (state.hands.left.grabbing && !leftWasGrabbing) tryGrab("left");
+      if (state.hands.right.grabbing && !rightWasGrabbing) tryGrab("right");
+    }
+
+    function buildHandState(landmarks) {
+      const wrist = landmarks[0];
+      const palm = averagePoints([landmarks[0], landmarks[5], landmarks[9], landmarks[13], landmarks[17]]);
+      const x = clamp((1 - palm.x) * window.innerWidth, CURSOR_SIZE / 2, window.innerWidth - CURSOR_SIZE / 2);
+      const y = clamp(palm.y * window.innerHeight, CURSOR_SIZE / 2, window.innerHeight - CURSOR_SIZE / 2);
+
+      const fingertipIds = [8, 12, 16, 20];
+      const mcpIds = [5, 9, 13, 17];
+      const palmSize = Math.max(0.001, distance(wrist, landmarks[9]));
+      let folded = 0;
+      for (let i = 0; i < fingertipIds.length; i += 1) {
+        const tipDistance = distance(landmarks[fingertipIds[i]], wrist);
+        const baseDistance = distance(landmarks[mcpIds[i]], wrist);
+        if (tipDistance < baseDistance + palmSize * 0.28) folded += 1;
+      }
+
+      return {
+        x,
+        y,
+        grabbing: folded >= 3,
+      };
+    }
+
+    function averagePoints(points) {
+      const total = points.reduce((acc, item) => {
+        acc.x += item.x;
+        acc.y += item.y;
+        return acc;
+      }, { x: 0, y: 0 });
+      return { x: total.x / points.length, y: total.y / points.length };
+    }
+
+    function createFruits() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const placed = [];
+      state.fruits = [];
+      els.fruitLayer.innerHTML = "";
+      state.particles = [];
+
+      for (let i = 0; i < FRUIT_COUNT; i += 1) {
+        const fruitType = FRUITS[i % FRUITS.length];
+        let x = 120 + Math.random() * Math.max(120, w - 240);
+        let y = 160 + Math.random() * Math.max(120, h - 260);
+
+        for (let tries = 0; tries < 30; tries += 1) {
+          const tooClose = placed.some((p) => Math.hypot(p.x - x, p.y - y) < 96);
+          if (!tooClose) break;
+          x = 120 + Math.random() * Math.max(120, w - 240);
+          y = 160 + Math.random() * Math.max(120, h - 260);
+        }
+        placed.push({ x, y });
+
+        const el = document.createElement("div");
+        el.className = "fruit";
+        el.textContent = fruitType.icon;
+        els.fruitLayer.appendChild(el);
+
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 0.55 + Math.random() * 0.85;
+        state.fruits.push({
+          id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${i}`,
+          name: fruitType.name,
+          icon: fruitType.icon,
+          el,
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          phase: Math.random() * Math.PI * 2,
+          spin: -8 + Math.random() * 16,
+        });
+      }
+    }
+
+    function nextRound() {
+      if (state.round > TOTAL_ROUNDS) {
+        finishGame();
+        return;
+      }
+      state.waitingNextRound = false;
+      state.roundProgress.left = false;
+      state.roundProgress.right = false;
+      state.target = pick(FRUITS);
+      state.roundStartedAt = performance.now();
+      els.taskText.textContent = state.mode === "camera"
+        ? `请让左右手分别抓住${state.target.name}`
+        : `请抓住${state.target.name}`;
+      els.roundHint.textContent = `第 ${state.round} 轮`;
+      updateTargetMarks();
+      updateHud();
+    }
+    function updateTargetMarks() {
+      for (const fruit of state.fruits) {
+        fruit.el.classList.toggle("is-target", fruit.name === state.target?.name);
+      }
+    }
+
+    function tryGrab(handSide) {
+      if (!state.running || state.waitingNextRound || !state.handVisible) return;
+      const hand = handSide === "left"
+        ? state.hands.left
+        : handSide === "right"
+          ? state.hands.right
+          : { x: state.cursorX, y: state.cursorY, visible: true };
+      if (!hand.visible) return;
+      if (handSide === "left" && state.roundProgress.left) return;
+      if (handSide === "right" && state.roundProgress.right) return;
+      const selected = state.fruits.find((fruit) => {
+        return Math.hypot(fruit.x - hand.x, fruit.y - hand.y) < FRUIT_SIZE * 0.72;
+      });
+      if (!selected) return;
+
+      const correct = selected.name === state.target.name;
+      const reactionTime = (performance.now() - state.roundStartedAt) / 1000;
+
+      state.records.push({
+        round: state.round,
+        targetFruit: state.target.name,
+        selectedFruit: selected.name,
+        correct,
+        reactionTime: Number(reactionTime.toFixed(3)),
+      });
+
+      if (correct) {
+        state.correct += 1;
+        state.score += 10;
+        if (handSide === "left") state.roundProgress.left = true;
+        if (handSide === "right") state.roundProgress.right = true;
+        els.taskText.textContent = state.mode === "camera"
+          ? (state.roundProgress.left && state.roundProgress.right ? "左右手都抓到了！" : handSide === "left" ? "左手完成，等待右手" : "右手完成，等待左手")
+          : "抓到了！";
+      } else {
+        state.wrong += 1;
+        els.taskText.textContent = "抓错了！";
+      }
+
+      updateHud();
+      playSquashBurst(selected, correct);
+
+      if (state.mode === "camera") {
+        if (state.roundProgress.left && state.roundProgress.right) {
+          state.waitingNextRound = true;
+          setTimeout(() => {
+            state.round += 1;
+            createFruits();
+            nextRound();
+          }, 760);
+        }
+        return;
+      }
+
+      state.waitingNextRound = true;
+      setTimeout(() => {
+        state.round += 1;
+        createFruits();
+        nextRound();
+      }, 760);
+    }
+    function finishGame() {
+      state.running = false;
+      cancelAnimationFrame(state.rafId);
+      state.particles = [];
+      els.fxCanvas.getContext("2d").clearRect(0, 0, window.innerWidth, window.innerHeight);
+      els.hud.classList.remove("is-visible");
+      els.resultScreen.classList.remove("hidden");
+
+      const avg = averageReaction();
+      const accuracy = state.records.length ? Math.round((state.correct / state.records.length) * 100) : 0;
+      els.finalScore.textContent = String(state.score);
+      els.finalCorrect.textContent = String(state.correct);
+      els.finalWrong.textContent = String(state.wrong);
+      els.finalReaction.textContent = `${avg.toFixed(2)} 秒`;
+      els.finalAccuracy.textContent = `${accuracy}%`;
+    }
+
+    function updateHud() {
+      els.scoreText.textContent = String(state.score);
+      els.roundText.textContent = `${Math.min(state.round, TOTAL_ROUNDS)} / ${TOTAL_ROUNDS}`;
+      els.correctText.textContent = String(state.correct);
+      els.wrongText.textContent = String(state.wrong);
+    }
+
+    function updateGestureText() {
+      if (state.mode === "camera") {
+        const leftText = state.hands.left.visible
+          ? (state.roundProgress.left ? "左手已完成" : state.hands.left.grabbing ? "左手握拳" : "左手张开")
+          : "左手未识别";
+        const rightText = state.hands.right.visible
+          ? (state.roundProgress.right ? "右手已完成" : state.hands.right.grabbing ? "右手握拳" : "右手张开")
+          : "右手未识别";
+        els.gestureState.textContent = `${leftText} · ${rightText}`;
+        els.gestureState.classList.toggle("is-grabbing", state.hands.left.grabbing || state.hands.right.grabbing);
+        els.gestureState.classList.add("is-dual");
+        els.cursor.classList.toggle("is-grabbing", state.hands.left.grabbing || state.roundProgress.left);
+        els.rightCursor.classList.toggle("is-grabbing", state.hands.right.grabbing || state.roundProgress.right);
+      } else {
+        els.gestureState.textContent = state.grabbing ? "握拳" : "张手";
+        els.gestureState.classList.toggle("is-grabbing", state.grabbing);
+        els.gestureState.classList.remove("is-dual");
+        els.cursor.classList.toggle("is-grabbing", state.grabbing);
+        els.rightCursor.classList.add("is-hidden");
+      }
+    }
+    function renderCursors() {
+      if (state.mode === "camera") {
+        els.cursor.classList.toggle("is-hidden", !state.hands.left.visible);
+        els.rightCursor.classList.toggle("is-hidden", !state.hands.right.visible);
+        els.cursor.style.left = `${state.hands.left.x}px`;
+        els.cursor.style.top = `${state.hands.left.y}px`;
+        els.rightCursor.style.left = `${state.hands.right.x}px`;
+        els.rightCursor.style.top = `${state.hands.right.y}px`;
+        return;
+      }
+
+      els.cursor.classList.remove("is-hidden");
+      els.rightCursor.classList.add("is-hidden");
+      els.cursor.style.left = `${state.cursorX}px`;
+      els.cursor.style.top = `${state.cursorY}px`;
+    }
+
+    function animate() {
+      if (!state.running) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const now = performance.now() / 1000;
+
+      for (const fruit of state.fruits) {
+        if (fruit.bursting) continue;
+        fruit.x += fruit.vx;
+        fruit.y += fruit.vy;
+
+        if (fruit.x < FRUIT_SIZE / 2 || fruit.x > w - FRUIT_SIZE / 2) {
+          fruit.vx *= -1;
+          fruit.x = clamp(fruit.x, FRUIT_SIZE / 2, w - FRUIT_SIZE / 2);
+        }
+        if (fruit.y < 130 || fruit.y > h - FRUIT_SIZE / 2) {
+          fruit.vy *= -1;
+          fruit.y = clamp(fruit.y, 130, h - FRUIT_SIZE / 2);
+        }
+
+        const floatY = Math.sin(now * 1.4 + fruit.phase) * 8;
+        const scale = 1 + Math.sin(now * 1.1 + fruit.phase) * 0.045;
+        const rotate = Math.sin(now * 1.2 + fruit.phase) * fruit.spin;
+        fruit.el.style.left = `${fruit.x}px`;
+        fruit.el.style.top = `${fruit.y + floatY}px`;
+        fruit.el.style.transform = `translate(-50%, -50%) scale(${scale}) rotate(${rotate}deg)`;
+      }
+
+      drawParticles();
+      renderCursors();
+      state.rafId = requestAnimationFrame(animate);
+    }
+
+    function drawParticles() {
+      const ctx = els.fxCanvas.getContext("2d");
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      if (!state.particles.length) return;
+
+      for (const particle of state.particles) {
+        particle.x += particle.vx;
+        particle.y += particle.vy;
+        particle.vy += 0.22;
+        particle.life -= 1 / 60;
+        const alpha = clamp(particle.life / particle.maxLife, 0, 1);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = particle.color;
+        ctx.beginPath();
+        ctx.ellipse(
+          particle.x,
+          particle.y,
+          particle.size * (0.9 + alpha * 0.35),
+          particle.size * 0.62,
+          Math.atan2(particle.vy, particle.vx),
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+
+      ctx.globalAlpha = 1;
+      state.particles = state.particles.filter((particle) => particle.life > 0);
+    }
+
+    function averageReaction() {
+      if (!state.records.length) return 0;
+      return state.records.reduce((sum, item) => sum + item.reactionTime, 0) / state.records.length;
+    }
+
+    function exportCsv() {
+      const header = "round,targetFruit,selectedFruit,correct,reactionTime";
+      const rows = state.records.map((item) => {
+        return [
+          item.round,
+          item.targetFruit,
+          item.selectedFruit,
+          item.correct ? "true" : "false",
+          item.reactionTime,
+        ].map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",");
+      });
+      const csv = [header, ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `gesture-fruit-catcher-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    els.startButton.addEventListener("click", startCameraGame);
+    els.mouseButton.addEventListener("click", () => startGame("mouse"));
+    els.restartButton.addEventListener("click", () => {
+      els.resultScreen.classList.add("hidden");
+      startGame(state.mode === "camera" && state.stream ? "camera" : "mouse");
+      if (state.mode === "camera") detectHands();
+    });
+    els.exportButton.addEventListener("click", exportCsv);
+
+    window.addEventListener("mousemove", (event) => {
+      if (state.mode !== "mouse") return;
+      state.cursorX = event.clientX;
+      state.cursorY = event.clientY;
+      state.handVisible = true;
+      els.handMessage.classList.add("hidden");
+      renderCursors();
+    });
+
+    window.addEventListener("mousedown", () => {
+      if (state.mode !== "mouse") return;
+      state.grabbing = true;
+      updateGestureText();
+      tryGrab();
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (state.mode !== "mouse") return;
+      state.grabbing = false;
+      updateGestureText();
+    });
+
+    window.addEventListener("resize", () => {
+      resizeFxCanvas();
+      state.cursorX = clamp(state.cursorX, CURSOR_SIZE / 2, window.innerWidth - CURSOR_SIZE / 2);
+      state.cursorY = clamp(state.cursorY, CURSOR_SIZE / 2, window.innerHeight - CURSOR_SIZE / 2);
+      for (const fruit of state.fruits) {
+        fruit.x = clamp(fruit.x, FRUIT_SIZE / 2, window.innerWidth - FRUIT_SIZE / 2);
+        fruit.y = clamp(fruit.y, 130, window.innerHeight - FRUIT_SIZE / 2);
+      }
+      renderCursors();
+    });
+  </script>
+</body>
+</html>
